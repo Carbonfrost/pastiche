@@ -390,6 +390,15 @@ var _ = Describe("Integration", Label("integration"), Ordered, func() {
 				Expect(received.Header.Get("Content-Type")).To(Equal("application/x-www-form-urlencoded"))
 			})
 
+			It("sends a JSON body with its Content-Type", func() {
+				app := pastiche.NewApp()
+				app.Stdout = &bytes.Buffer{}
+
+				args, _ := cli.Split("pastiche fetch @example/auth json")
+				Expect(app.RunContext(context.Background(), args...)).To(Succeed())
+				Expect(received.Header.Get("Content-Type")).To(Equal("application/json"))
+			})
+
 			It("lets an explicit Content-Type header win over the form's", func() {
 				app := pastiche.NewApp()
 				app.Stdout = &bytes.Buffer{}

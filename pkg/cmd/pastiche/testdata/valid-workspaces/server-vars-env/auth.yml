@@ -18,3 +18,8 @@ resources:
         Content-Type: text/plain
       form:
         clientSecret: "${var.authForm.clientSecret}"
+  - name: json
+    uri: /json
+    post:
+      body:
+        clientSecret: "${var.authForm.clientSecret}"

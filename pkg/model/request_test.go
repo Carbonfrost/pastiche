@@ -146,7 +146,10 @@ var _ = Describe("NewRequest", func() {
 			Expect(newRequest(endpoint).ContentType).To(Equal(expected))
 		},
 		Entry("form", &model.Endpoint{Form: newHeader("f", "v")}, "application/x-www-form-urlencoded"),
+		Entry("JSON body", &model.Endpoint{Body: map[string]any{"a": "b"}}, "application/json"),
+		Entry("JSON list body", &model.Endpoint{Body: []any{"a"}}, "application/json"),
 		Entry("template body is unknown", &model.Endpoint{Body: "text"}, ""),
+		Entry("raw body is unknown", &model.Endpoint{RawBody: "raw"}, ""),
 		Entry("no body", &model.Endpoint{}, ""),
 	)
 

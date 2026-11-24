@@ -158,6 +158,10 @@ func (t *formContent) ContentType() string {
 	return "application/x-www-form-urlencoded"
 }
 
+func (t *objectContent) ContentType() string {
+	return "application/json"
+}
+
 func expandObject(v any, e Expander) any {
 	switch value := v.(type) {
 	case nil:
