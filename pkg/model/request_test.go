@@ -127,6 +127,29 @@ var _ = Describe("NewRequest", func() {
 		)
 	})
 
+	newRequest := func(endpoint *model.Endpoint) *model.
+		Request {
+		GinkgoT().Setenv("CLIENT_SECRET", "s3cret")
+
+		resource := &model.ResolvedResource{
+			Service:  &model.Service{},
+			Server:   &model.Server{Name: "dev"},
+			Endpoint: endpoint,
+		}
+		req, err := model.NewRequest(resource)
+		Expect(err).NotTo(HaveOccurred())
+		return req
+	}
+
+	DescribeTable("ContentType",
+		func(endpoint *model.Endpoint, expected string) {
+			Expect(newRequest(endpoint).ContentType).To(Equal(expected))
+		},
+		Entry("form", &model.Endpoint{Form: newHeader("f", "v")}, "application/x-www-form-urlencoded"),
+		Entry("template body is unknown", &model.Endpoint{Body: "text"}, ""),
+		Entry("no body", &model.Endpoint{}, ""),
+	)
+
 	Context("context expander", func() {
 
 		var exampleVarSet = &model.VarSet{

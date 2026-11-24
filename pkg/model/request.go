@@ -127,16 +127,14 @@ func (b *requestBuilder) build(r *ResolvedResource) (*Request, error) {
 		combinedVars,
 	)
 
-	var contentType string
-	body := func() io.ReadCloser {
-		content := bodyContent(r, combinedVars)
-		if content == nil {
-			return nil
-		}
-
+	var (
+		body        io.ReadCloser
+		contentType string
+	)
+	if content := bodyContent(r, combinedVars); content != nil {
+		body = io.NopCloser(content.Read())
 		contentType = content.ContentType()
-		return io.NopCloser(content.Read())
-	}()
+	}
 
 	base := fmt.Sprint(baseURITemplate)
 	u, err := resolveURL(base, prefix, combinedVars)
