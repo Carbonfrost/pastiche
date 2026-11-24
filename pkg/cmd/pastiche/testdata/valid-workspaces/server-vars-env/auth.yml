@@ -1,0 +1,13 @@
+name: "@example/auth"
+servers:
+  - name: dev
+    baseUrl: __TEST_SERVER_BASE_URL__
+    vars:
+      authForm:
+        clientSecret: "${env.CLIENT_SECRET}"
+resources:
+  - name: token
+    uri: /oauth2/token
+    post:
+      form:
+        clientSecret: "${var.authForm.clientSecret}"

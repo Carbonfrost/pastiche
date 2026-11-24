@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -335,6 +336,49 @@ var _ = Describe("Integration", Label("integration"), Ordered, func() {
 				Expect(loginExists("legacy")).To(BeFalse())
 				Expect(loginExists("production")).To(BeFalse())
 				Expect(loginExists("staging")).To(BeFalse())
+			})
+		})
+
+		Context("when a server var refers to an env var", func() {
+
+			var (
+				testServer *httptest.Server
+				received   *http.Request
+				form       url.Values
+			)
+
+			BeforeEach(func() {
+				testServer = httptest.NewServer(
+					http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						received = r
+
+						// Parse the body directly rather than using ParseForm, which
+						// requires the Content-Type, so that the test covers only the
+						// expansion of the form values
+						body, err := io.ReadAll(r.Body)
+						Expect(err).NotTo(HaveOccurred())
+						form, err = url.ParseQuery(string(body))
+						Expect(err).NotTo(HaveOccurred())
+						fmt.Fprint(w, "ok")
+					}),
+				)
+				useWorkspace("server-vars-env", testServer.URL)
+				GinkgoT().Setenv("CLIENT_SECRET", "s3cret")
+			})
+
+			AfterEach(func() {
+				testServer.Close()
+			})
+
+			XIt("expands the env var within the server var used by the form", func() {
+				app := pastiche.NewApp()
+				app.Stdout = &bytes.Buffer{}
+
+				args, _ := cli.Split("pastiche fetch @example/auth token")
+				Expect(app.RunContext(context.Background(), args...)).To(Succeed())
+				Expect(received.Method).To(Equal(http.MethodPost))
+				Expect(received.URL.Path).To(Equal("/oauth2/token"))
+				Expect(form.Get("clientSecret")).To(Equal("s3cret"))
 			})
 		})
 
