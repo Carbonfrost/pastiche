@@ -23,3 +23,8 @@ resources:
     post:
       body:
         clientSecret: "${var.authForm.clientSecret}"
+  - name: contentLength
+    uri: /oauth2/token
+    post:
+      form:
+        clientSecret: SECRET

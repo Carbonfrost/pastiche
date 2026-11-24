@@ -390,6 +390,16 @@ var _ = Describe("Integration", Label("integration"), Ordered, func() {
 				Expect(received.Header.Get("Content-Type")).To(Equal("application/x-www-form-urlencoded"))
 			})
 
+			It("sends the body with a Content-Length rather than chunked", func() {
+				app := pastiche.NewApp()
+				app.Stdout = &bytes.Buffer{}
+
+				args, _ := cli.Split("pastiche fetch @example/auth contentLength")
+				Expect(app.RunContext(context.Background(), args...)).To(Succeed())
+				Expect(received.TransferEncoding).To(BeEmpty())
+				Expect(received.ContentLength).To(Equal(int64(len("clientSecret=SECRET"))))
+			})
+
 			It("sends a JSON body with its Content-Type", func() {
 				app := pastiche.NewApp()
 				app.Stdout = &bytes.Buffer{}

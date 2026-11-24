@@ -5,6 +5,7 @@
 package client
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -290,14 +291,23 @@ func withMethod(method string) httpclient.MiddlewareFunc {
 	}
 }
 
-// withBody sets the body of the request and its Content-Type, unless the
-// Content-Type was specified explicitly by the headers
 func withBody(body io.ReadCloser, contentType string) httpclient.MiddlewareFunc {
 	return func(r *http.Request) error {
 		if body == nil {
 			return nil
 		}
-		r.Body = body
+		defer body.Close()
+
+		data, err := io.ReadAll(body)
+		if err != nil {
+			return err
+		}
+		// Include content length and the specific Content-Type that was requested
+		r.ContentLength = int64(len(data))
+		r.Body = io.NopCloser(bytes.NewReader(data))
+		r.GetBody = func() (io.ReadCloser, error) {
+			return io.NopCloser(bytes.NewReader(data)), nil
+		}
 		if contentType != "" && r.Header.Get("Content-Type") == "" {
 			if r.Header == nil {
 				r.Header = http.Header{}
