@@ -353,8 +353,8 @@ var _ = Describe("Integration", Label("integration"), Ordered, func() {
 						received = r
 
 						// Parse the body directly rather than using ParseForm, which
-						// requires the Content-Type, so that the test covers only the
-						// expansion of the form values
+						// depends upon the Content-Type, so that the expansion of the
+						// form values is tested independently of it
 						body, err := io.ReadAll(r.Body)
 						Expect(err).NotTo(HaveOccurred())
 						form, err = url.ParseQuery(string(body))
@@ -379,6 +379,24 @@ var _ = Describe("Integration", Label("integration"), Ordered, func() {
 				Expect(received.Method).To(Equal(http.MethodPost))
 				Expect(received.URL.Path).To(Equal("/oauth2/token"))
 				Expect(form.Get("clientSecret")).To(Equal("s3cret"))
+			})
+
+			It("sends the form with its Content-Type", func() {
+				app := pastiche.NewApp()
+				app.Stdout = &bytes.Buffer{}
+
+				args, _ := cli.Split("pastiche fetch @example/auth token")
+				Expect(app.RunContext(context.Background(), args...)).To(Succeed())
+				Expect(received.Header.Get("Content-Type")).To(Equal("application/x-www-form-urlencoded"))
+			})
+
+			It("lets an explicit Content-Type header win over the form's", func() {
+				app := pastiche.NewApp()
+				app.Stdout = &bytes.Buffer{}
+
+				args, _ := cli.Split("pastiche fetch @example/auth custom")
+				Expect(app.RunContext(context.Background(), args...)).To(Succeed())
+				Expect(received.Header.Get("Content-Type")).To(Equal("text/plain"))
 			})
 		})
 

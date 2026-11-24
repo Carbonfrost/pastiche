@@ -15,8 +15,12 @@ import (
 )
 
 type Request struct {
-	URL      *url.URL
-	Body     io.ReadCloser
+	URL  *url.URL
+	Body io.ReadCloser
+
+	// ContentType is the media type of the body, when it is known
+	ContentType string
+
 	Headers  http.Header
 	Vars     map[string]any
 	Links    []Link
@@ -123,12 +127,14 @@ func (b *requestBuilder) build(r *ResolvedResource) (*Request, error) {
 		combinedVars,
 	)
 
+	var contentType string
 	body := func() io.ReadCloser {
 		content := bodyContent(r, combinedVars)
 		if content == nil {
 			return nil
 		}
 
+		contentType = content.ContentType()
 		return io.NopCloser(content.Read())
 	}()
 
@@ -141,13 +147,14 @@ func (b *requestBuilder) build(r *ResolvedResource) (*Request, error) {
 	}
 
 	return &Request{
-		URL:      u,
-		Vars:     combinedVars,
-		Headers:  expandHeader(resolveHeaders(r), expander),
-		Body:     body,
-		Links:    links,
-		Auth:     expandAuth(resolveAuth(r), expander),
-		Expander: expander,
+		URL:         u,
+		Vars:        combinedVars,
+		Headers:     expandHeader(resolveHeaders(r), expander),
+		Body:        body,
+		ContentType: contentType,
+		Links:       links,
+		Auth:        expandAuth(resolveAuth(r), expander),
+		Expander:    expander,
 	}, nil
 }
 

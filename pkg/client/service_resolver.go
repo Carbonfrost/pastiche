@@ -267,7 +267,7 @@ func newLocation(resolved *model.ResolvedResource, opts ...model.RequestOption) 
 			requireEndpoint,
 			httpclient.WithHeaders(merged.Headers),
 			endpointMethod,
-			withBody(merged.Body),
+			withBody(merged.Body, merged.ContentType),
 			withAuth(merged.Auth),
 		),
 		resolved: resolved,
@@ -290,10 +290,19 @@ func withMethod(method string) httpclient.MiddlewareFunc {
 	}
 }
 
-func withBody(body io.ReadCloser) httpclient.MiddlewareFunc {
+// withBody sets the body of the request and its Content-Type, unless the
+// Content-Type was specified explicitly by the headers
+func withBody(body io.ReadCloser, contentType string) httpclient.MiddlewareFunc {
 	return func(r *http.Request) error {
-		if body != nil {
-			r.Body = body
+		if body == nil {
+			return nil
+		}
+		r.Body = body
+		if contentType != "" && r.Header.Get("Content-Type") == "" {
+			if r.Header == nil {
+				r.Header = http.Header{}
+			}
+			r.Header.Set("Content-Type", contentType)
 		}
 		return nil
 	}

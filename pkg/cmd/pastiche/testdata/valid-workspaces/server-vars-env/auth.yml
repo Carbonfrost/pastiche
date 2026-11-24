@@ -11,3 +11,10 @@ resources:
     post:
       form:
         clientSecret: "${var.authForm.clientSecret}"
+  - name: custom
+    uri: /custom
+    post:
+      headers:
+        Content-Type: text/plain
+      form:
+        clientSecret: "${var.authForm.clientSecret}"
