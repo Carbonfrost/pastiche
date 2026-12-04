@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strings"
 
 	"github.com/Carbonfrost/joe-cli-http/httpclient"
 	"github.com/Carbonfrost/joe-cli-http/uritemplates"
@@ -112,14 +111,15 @@ func (b *requestBuilder) build(r *ResolvedResource) (*Request, error) {
 	combinedVars := resolveVars(r)
 	maps.Copy(combinedVars, b.vars)
 
-	expander := e.Compose(
-		e.Prefix("env", e.Env()),
-		e.Prefix("secret", newSecretExpander(r.Secrets)),
-		e.Prefix("context", contextExpander(b.context)),
-		e.Prefix("login", newLoginExpander(b.logins, serverName(r))),
-		e.Prefix("var", varExpander(combinedVars, b.model)),
-		e.Map(combinedVars),
-	)
+	scope := &expanderScope{
+		vars:    combinedVars,
+		model:   b.model,
+		context: b.context,
+		logins:  b.logins,
+		server:  serverName(r),
+		secrets: r.Secrets,
+	}
+	expander := scope.expander(nil)
 
 	links := resolveLinks(
 		expandLinks(resolveLinks2(r), expander),
@@ -131,7 +131,7 @@ func (b *requestBuilder) build(r *ResolvedResource) (*Request, error) {
 		body        io.ReadCloser
 		contentType string
 	)
-	if content := bodyContent(r, combinedVars); content != nil {
+	if content := bodyContent(r, scope); content != nil {
 		body = io.NopCloser(content.Read())
 		contentType = content.ContentType()
 	}
@@ -163,58 +163,34 @@ func serverName(r *ResolvedResource) string {
 	return r.Server.Name
 }
 
-func contextExpander(vs *VarSet) e.Interface {
-	if vs == nil {
-		return e.Nil
-	}
-	return e.Dig(vs.Vars)
-}
-
-func varExpander(vars map[string]any, mo *Model) e.Interface {
-	base := e.Map(vars)
-	if mo == nil {
-		return base
-	}
-	return e.Func(func(k string) any {
-		name, path, ok := strings.Cut(k, ".")
-		if ok && strings.HasPrefix(name, "@") {
-			if vs, ok := mo.VarSet(name); ok {
-				return e.Dig(vs.Vars).Expand(path)
-			}
-			return nil
-		}
-		return base.Expand(k)
-	})
-}
-
 // bodyContent obtains the content of the request body from the most specific
 // layer which defines one.  A mixin, which the caller selected explicitly, is
 // more specific than the endpoint or the resource.
-func bodyContent(r *ResolvedResource, vars map[string]any) httpclient.Content {
+func bodyContent(r *ResolvedResource, scope *expanderScope) httpclient.Content {
 	for _, m := range slices.Backward(r.Mixins) {
-		if content := newContent(m.Form, m.Body, m.RawBody, vars); content != nil {
+		if content := newContent(m.Form, m.Body, m.RawBody, scope); content != nil {
 			return content
 		}
 	}
 	if ep := r.Endpoint; ep != nil {
-		if content := newContent(ep.Form, ep.Body, ep.RawBody, vars); content != nil {
+		if content := newContent(ep.Form, ep.Body, ep.RawBody, scope); content != nil {
 			return content
 		}
 	}
 	if res := r.Resource; res != nil {
-		return newContent(res.Form, res.Body, res.RawBody, vars)
+		return newContent(res.Form, res.Body, res.RawBody, scope)
 	}
 	return nil
 }
 
 // newContent obtains the content which one layer defines, preferring the form
 // over the templated body over the raw body
-func newContent(form Values, body any, rawBody any, vars map[string]any) httpclient.Content {
+func newContent(form Values, body any, rawBody any, scope *expanderScope) httpclient.Content {
 	if form != nil {
-		return newFormContent(form.toMap(), vars)
+		return newFormContent(form.toMap(), scope)
 	}
 	if body != "" {
-		return newTemplateContent(body, vars)
+		return newTemplateContent(body, scope)
 	}
 	if rawBody != "" {
 		return newRawContent(rawBody)

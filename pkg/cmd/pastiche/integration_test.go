@@ -370,7 +370,7 @@ var _ = Describe("Integration", Label("integration"), Ordered, func() {
 				testServer.Close()
 			})
 
-			XIt("expands the env var within the server var used by the form", func() {
+			It("expands the env var within the server var used by the form", func() {
 				app := pastiche.NewApp()
 				app.Stdout = &bytes.Buffer{}
 

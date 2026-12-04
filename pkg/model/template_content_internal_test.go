@@ -17,7 +17,7 @@ var _ = Describe("newTemplateContent", func() {
 	Describe("string body", func() {
 
 		DescribeTable("examples", func(tpl, expected string) {
-			c := newTemplateContent(tpl, map[string]any{"found": "found", "v": "var"})
+			c := newTemplateContent(tpl, varsScope(map[string]any{"found": "found", "v": "var"}))
 
 			c.Set("v", "form")
 			c.Set("multi", "value1")
@@ -38,7 +38,7 @@ var _ = Describe("newTemplateContent", func() {
 			// Suppress Stderr traces
 			defer suppressStderr()()
 
-			c := newTemplateContent(tpl, map[string]any{"found": "found", "v": "var"})
+			c := newTemplateContent(tpl, varsScope(map[string]any{"found": "found", "v": "var"}))
 
 			_, err := io.ReadAll(c.Read())
 			Expect(err).To(MatchError(ContainSubstring(expected)))
@@ -61,7 +61,7 @@ var _ = Describe("newTemplateContent", func() {
 				},
 			}
 
-			c := newTemplateContent(data, map[string]any{"sessionToken": "ABC"})
+			c := newTemplateContent(data, varsScope(map[string]any{"sessionToken": "ABC"}))
 			c.Set("v", "form")
 
 			rendered, _ := io.ReadAll(c.Read())
@@ -81,10 +81,10 @@ var _ = Describe("newTemplateContent", func() {
 				"label":  "scopes: ${var.scopes}",
 			}
 
-			c := newTemplateContent(data, map[string]any{
+			c := newTemplateContent(data, varsScope(map[string]any{
 				"scopes": []any{"read", "write"},
 				"filter": map[string]any{"kind": "user"},
-			})
+			}))
 
 			rendered, _ := io.ReadAll(c.Read())
 			Expect(string(rendered)).To(MatchJSON(`{
@@ -181,7 +181,7 @@ var _ = Describe("newFormContent", func() {
 				"client_secret": []string{"${var.client_secret}"},
 			}
 			expected := "client_id=CLIENT_ID&client_secret=CLIENT_SECRET"
-			c := newFormContent(form, map[string]any{"client_id": "CLIENT_ID", "client_secret": "CLIENT_SECRET"})
+			c := newFormContent(form, varsScope(map[string]any{"client_id": "CLIENT_ID", "client_secret": "CLIENT_SECRET"}))
 
 			rendered, _ := io.ReadAll(c.Read())
 			Expect(string(rendered)).To(Equal(expected))
@@ -197,4 +197,8 @@ func suppressStderr() func() {
 	return func() {
 		os.Stderr = orig
 	}
+}
+
+func varsScope(vars map[string]any) *expanderScope {
+	return &expanderScope{vars: vars}
 }

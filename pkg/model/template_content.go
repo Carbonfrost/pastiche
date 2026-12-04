@@ -36,32 +36,29 @@ type objectContent struct {
 }
 
 type contentSupport struct {
-	form url.Values
-	vars map[string]any
+	form  url.Values
+	scope *expanderScope
 }
 
-func newFormContent(form map[string][]string, vars map[string]any) joehttpclient.Content {
+func newFormContent(form map[string][]string, scope *expanderScope) joehttpclient.Content {
 	return &formContent{
-		form: form,
-		vars: vars,
+		contentSupport{form: form, scope: scope},
 	}
 }
 
-func newTemplateContent(body any, vars map[string]any) joehttpclient.Content {
+func newTemplateContent(body any, scope *expanderScope) joehttpclient.Content {
 	if str, ok := body.(string); ok {
 		return &templateContent{
-			form: url.Values{},
-			vars: vars,
-			tpl:  str,
+			contentSupport: contentSupport{form: url.Values{}, scope: scope},
+			tpl:            str,
 		}
 	}
 	if body == nil {
 		return nil
 	}
 	return &objectContent{
-		form:  url.Values{},
-		vars:  vars,
-		value: body,
+		contentSupport: contentSupport{form: url.Values{}, scope: scope},
+		value:          body,
 	}
 }
 
@@ -128,13 +125,10 @@ func (t *formContent) Read() io.Reader {
 	return strings.NewReader(values.Encode())
 }
 
+// Expander obtains the expander for the content, which is the same as the
+// expander for the rest of the request except that it can refer to the form
 func (t *contentSupport) Expander() Expander {
-	return expander.Compose(
-		expander.Prefix("var", expander.Map(t.vars)),
-		expander.Prefix("form", expandURLValues(t.form)),
-		expandURLValues(t.form),
-		expander.Map(t.vars),
-	)
+	return t.scope.expander(t.form)
 }
 
 func (t *contentSupport) Set(name, value string) error {
