@@ -159,7 +159,7 @@ func FlagsAndArgs() cli.Action {
 				Name:      "context",
 				Aliases:   []string{"c"}, // TODO This should be -k once we consider removing --insecure via joe-cli-http@futures
 				UsageText: "NAME",
-				HelpText:  "Use the varset {NAME} as context for resolving --context-param; defaults to the service name",
+				HelpText:  "Use the varset {NAME} as context for resolving --context-param; defaults to the service name unless PATH is fully qualified",
 				Value:     new(string),
 				Category:  requestOptions,
 			},

@@ -126,6 +126,23 @@ var _ = Describe("Integration", Label("integration"), Ordered, func() {
 				Expect(receivedQuery).To(Equal("ABC"))
 			})
 
+			It("accepts a fully qualified path naming the varset when --context is not given", func() {
+				err := run("pastiche fetch @example/customers r -Kid=@example/customers.loyal.id")
+				Expect(err).NotTo(HaveOccurred())
+				Expect(receivedQuery).To(Equal("ABC"))
+			})
+
+			It("accepts a fully qualified path naming only the group", func() {
+				err := run("pastiche fetch @example/customers r -Kid=@example/customers.loyal")
+				Expect(err).NotTo(HaveOccurred())
+				Expect(receivedQuery).To(Equal("ABC"))
+			})
+
+			It("reports an unknown varset in a fully qualified path", func() {
+				err := run("pastiche fetch @example/customers r -Kid=@example/missing.loyal.id")
+				Expect(err).To(MatchError(ContainSubstring("varset not found")))
+			})
+
 			It("uses the varset named by --context", func() {
 				err := run("pastiche fetch @example/customers r -c @example/customers -Kid=loyal.id")
 				Expect(err).NotTo(HaveOccurred())

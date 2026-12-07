@@ -165,8 +165,10 @@ func SetVarFromEnvVar(v ...*uritemplates.Var) cli.Action {
 
 // SetContextParam specifies a template parameter, named NAME, whose value is
 // resolved from PATH within the context varset named by --context (or, when
-// absent, the varset matching the requested service's name).  An explicit
-// --param always wins over a value resolved this way.
+// absent, the varset matching the requested service's name).  PATH may also be
+// fully qualified, as in @example/customers.loyal.id, to name the varset itself
+// when --context is not given.  An explicit --param always wins over a value
+// resolved this way.
 func SetContextParam(v ...*cli.NameValue) cli.Action {
 	return cli.Pipeline(
 		&cli.Prototype{

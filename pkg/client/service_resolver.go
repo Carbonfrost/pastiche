@@ -126,14 +126,25 @@ func (s *serviceResolver) Vars() map[string]any {
 	return s.vars
 }
 
-// contextName obtains the name of the varset selected as context or implied
-// from the requested service
-func (s *serviceResolver) contextName(ctx context.Context) string {
-	if s.context != nil {
-		if name := s.context(ctx); name != "" {
-			return name
-		}
+func (s *serviceResolver) explicitContextName(ctx context.Context) string {
+	if s.context == nil {
+		return ""
 	}
+	return s.context(ctx)
+}
+
+func splitQualifiedPath(path string) (varset, rest string, ok bool) {
+	if !strings.HasPrefix(path, "@") {
+		return "", path, false
+	}
+	return strings.Cut(path, ".")
+}
+
+func (s *serviceResolver) contextName(ctx context.Context) string {
+	if name := s.explicitContextName(ctx); name != "" {
+		return name
+	}
+	// Implied from the service name
 	return (*s.root(ctx)).ServiceName()
 }
 
@@ -151,12 +162,27 @@ func (s *serviceResolver) resolveContextVars(ctx context.Context) error {
 	if vs == nil {
 		return fmt.Errorf("varset not found: %q", s.contextName(ctx))
 	}
+	explicit := s.explicitContextName(ctx) != ""
 
 	for _, p := range s.contextParams {
 		if _, seen := s.vars[p.name]; seen {
 			continue
 		}
-		v, ok := vs.Resolve(p.name, p.path)
+		// A fully qualified path names the varset itself, which applies
+		// only when --context hasn't selected one
+		name, path := s.contextName(ctx), p.path
+		if !explicit {
+			if q, rest, ok := splitQualifiedPath(p.path); ok {
+				name, path = q, rest
+			}
+		}
+
+		vs, found := s.config(ctx).VarSet(name)
+		if !found {
+			return fmt.Errorf("varset not found: %q", name)
+		}
+
+		v, ok := vs.Resolve(p.name, path)
 		if !ok {
 			return fmt.Errorf("cannot resolve context param %q using %q in varset %q", p.name, p.path, vs.Name)
 		}
