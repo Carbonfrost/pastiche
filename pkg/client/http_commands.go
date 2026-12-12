@@ -405,6 +405,11 @@ func completeMixins() cli.CompletionFunc {
 		for _, m := range mo.Mixins {
 			names = append(names, m.Name)
 		}
+		for _, svc := range mo.Services {
+			for _, m := range svc.Mixins {
+				names = append(names, svc.Name+"."+m.Name)
+			}
+		}
 		return cli.ValueCompletion(names...).Complete(cc)
 	}
 }

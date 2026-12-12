@@ -254,6 +254,66 @@ var _ = Describe("Integration", Label("integration"), Ordered, func() {
 			})
 		})
 
+		Context("when resources use a mixin", func() {
+
+			var (
+				testServer *httptest.Server
+				received   *http.Request
+			)
+
+			BeforeEach(func() {
+				testServer = httptest.NewServer(
+					http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						received = r
+						fmt.Fprint(w, "ok")
+					}),
+				)
+
+				useWorkspace("mixin-use", testServer.URL)
+				GinkgoT().Setenv("EXAMPLE_TOKEN", "")
+				Expect(os.Unsetenv("EXAMPLE_TOKEN")).To(Succeed())
+			})
+
+			AfterEach(func() {
+				testServer.Close()
+			})
+
+			run := func(arguments string) error {
+				app := pastiche.NewApp()
+				app.Stdout = &bytes.Buffer{}
+
+				args, _ := cli.Split(arguments)
+				return app.RunContext(context.Background(), args...)
+			}
+
+			It("applies the mixin of another service named by its qualified name", func() {
+				Expect(run("pastiche fetch @example/orders r")).To(Succeed())
+				Expect(received.Header.Get("Authorization")).To(Equal("g4teway"))
+			})
+
+			It("cascades to the env var when it is set", func() {
+				GinkgoT().Setenv("EXAMPLE_TOKEN", "fr0m-env")
+				Expect(run("pastiche fetch @example/orders r")).To(Succeed())
+				Expect(received.Header.Get("Authorization")).To(Equal("fr0m-env"))
+			})
+
+			It("cascades to the var when it is set", func() {
+				GinkgoT().Setenv("EXAMPLE_TOKEN", "fr0m-env")
+				Expect(run("pastiche fetch @example/orders r -Ttoken=fr0m-var")).To(Succeed())
+				Expect(received.Header.Get("Authorization")).To(Equal("fr0m-var"))
+			})
+
+			It("prefers the values of the layer which uses the mixin", func() {
+				Expect(run("pastiche fetch @example/orders overridden")).To(Succeed())
+				Expect(received.Header.Get("Authorization")).To(Equal("explicit"))
+			})
+
+			It("applies the mixin which an endpoint in a sourced file uses", func() {
+				Expect(run("pastiche fetch @example/orders sourced")).To(Succeed())
+				Expect(received.Header.Get("Authorization")).To(Equal("g4teway"))
+			})
+		})
+
 		Context("when using auth list", func() {
 
 			run := func(arguments string) (string, error) {

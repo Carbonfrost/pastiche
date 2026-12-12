@@ -1,0 +1,7 @@
+name: a
+resources:
+  - name: r
+    mixins:
+      - name: inline
+        headers:
+          X-Header: "1"

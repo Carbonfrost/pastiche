@@ -1,0 +1,8 @@
+name: "@example/gateway"
+servers:
+  - name: production
+    baseUrl: __TEST_SERVER_BASE_URL__
+mixins:
+  - name: auth
+    headers:
+      Authorization: "${var.token:${env.EXAMPLE_TOKEN:${login.@example/gateway}}}"

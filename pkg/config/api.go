@@ -45,6 +45,10 @@ type Service struct {
 	Secrets   []Secret       `json:"secrets,omitempty"`
 	VarSets   []VarSet       `json:"varSets,omitempty"`
 	Params    []Param        `json:"params,omitempty"`
+
+	// Mixins contains both the definitions of mixins which are scoped to the
+	// service and the mixins which the service uses (entries with use).
+	Mixins []Mixin `json:"mixins,omitempty"`
 }
 
 type Header = Values
@@ -65,6 +69,7 @@ type Server struct {
 	Secrets []Secret       `json:"secrets,omitempty"`
 	VarSets []VarSet       `json:"varSets,omitempty"`
 	Params  []Param        `json:"params,omitempty"`
+	Mixins  []MixinUse     `json:"mixins,omitempty"`
 }
 
 type Resource struct {
@@ -92,6 +97,7 @@ type Resource struct {
 	Auth      *Auth          `json:"auth,omitempty"`
 	Output    []Output       `json:"output,omitempty"`
 	Params    []Param        `json:"params,omitempty"`
+	Mixins    []MixinUse     `json:"mixins,omitempty"`
 }
 
 type VarSet struct {
@@ -103,10 +109,13 @@ type VarSet struct {
 	Vars map[string]map[string]any `json:"vars,omitempty"`
 }
 
+// Mixin either defines a mixin or, when Use is set, refers to a mixin
+// defined elsewhere so that it is applied within the enclosing context.
 type Mixin struct {
 	Schema string `json:"$schema,omitempty"`
 	Name   string `json:"name,omitempty"`
 	Source string `json:"source,omitempty"`
+	Use    string `json:"use,omitempty"`
 
 	Metadata
 	Method  string         `json:"method,omitempty"`
@@ -117,6 +126,14 @@ type Mixin struct {
 	RawBody any            `json:"rawBody,omitempty"`
 	Vars    map[string]any `json:"vars,omitempty"`
 	Auth    *Auth          `json:"auth,omitempty"`
+}
+
+// MixinUse refers to a mixin, which is applied within the enclosing context.
+// The name is either the name of a mixin defined by the same service or at
+// the top level, or a qualified name such as @example/gateway.auth, which
+// names the mixin auth defined by the service @example/gateway.
+type MixinUse struct {
+	Use string `json:"use"`
 }
 
 type Client struct {
@@ -220,6 +237,7 @@ type Endpoint struct {
 	Auth    *Auth          `json:"auth,omitempty"`
 	Output  []Output       `json:"output,omitempty"`
 	Params  []Param        `json:"params,omitempty"`
+	Mixins  []MixinUse     `json:"mixins,omitempty"`
 }
 
 type Link struct {

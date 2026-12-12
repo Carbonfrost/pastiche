@@ -99,7 +99,30 @@ func configService(v *Service) config.Service {
 		Resources:   singleton(configResource(v.Resource)),
 		Vars:        v.Vars,
 		Client:      configClient(v.Client),
+		Mixins:      configServiceMixins(v),
 	}
+}
+
+func configServiceMixins(v *Service) []config.Mixin {
+	var res []config.Mixin
+	for _, m := range v.Mixins {
+		res = append(res, configMixin(m))
+	}
+	for _, u := range v.UseMixins {
+		res = append(res, config.Mixin{Use: u})
+	}
+	return res
+}
+
+func configMixinUses(uses []string) []config.MixinUse {
+	if len(uses) == 0 {
+		return nil
+	}
+	res := make([]config.MixinUse, len(uses))
+	for i, u := range uses {
+		res[i] = config.MixinUse{Use: u}
+	}
+	return res
 }
 
 func configServer(s *Server) config.Server {
@@ -115,6 +138,7 @@ func configServer(s *Server) config.Server {
 		Headers:     headerFromValues(s.Headers),
 		Query:       headerFromValues(s.Query),
 		Vars:        s.Vars,
+		Mixins:      configMixinUses(s.UseMixins),
 	}
 }
 
@@ -138,6 +162,7 @@ func configResource(r *Resource) *config.Resource {
 		RawBody:     r.RawBody,
 		Vars:        r.Vars,
 		Form:        headerFromValues(r.Form),
+		Mixins:      configMixinUses(r.UseMixins),
 	}
 
 	for _, e := range r.Endpoints {
@@ -200,6 +225,7 @@ func configEndpoint(r *Endpoint) *config.Endpoint {
 		RawBody:     r.RawBody,
 		Vars:        r.Vars,
 		Form:        headerFromValues(r.Form),
+		Mixins:      configMixinUses(r.UseMixins),
 	}
 }
 

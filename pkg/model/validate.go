@@ -42,8 +42,16 @@ func validateService(s *Service) error {
 		checkQName(s.Name),
 		validate(s.Servers, validateServer),
 		validateVars(s.Vars),
+		validate(s.Mixins, validateMixin),
 		validateResource(s.Resource),
 	)
+}
+
+func validateMixin(m *Mixin) error {
+	if m == nil {
+		return nil
+	}
+	return wrapError("mixin "+m.Name, checkName(m.Name), validateVars(m.Vars))
 }
 
 func wrapError(msg string, errs ...error) error {

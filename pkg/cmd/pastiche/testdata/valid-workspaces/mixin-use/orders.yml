@@ -1,0 +1,16 @@
+name: "@example/orders"
+servers:
+  - name: production
+    baseUrl: __TEST_SERVER_BASE_URL__
+resources:
+  - name: r
+    mixins:
+      - use: "@example/gateway.auth"
+  - name: overridden
+    mixins:
+      - use: "@example/gateway.auth"
+    get:
+      headers:
+        Authorization: "explicit"
+  - name: sourced
+    source: ./_sourced.resource.yml

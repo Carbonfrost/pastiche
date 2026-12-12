@@ -15,6 +15,7 @@ import (
 	"maps"
 	"path"
 	"path/filepath"
+	"reflect"
 	"strings"
 
 	"sigs.k8s.io/yaml"
@@ -102,7 +103,40 @@ func LoadFile(f fs.FS, filename string) (*File, error) {
 			return nil, err
 		}
 	}
+
+	// Mixins at the top level of a file which defines a single service
+	// belong to that service, so they can also use mixins
+	if err := checkMixins(result.Mixins, result.Service != nil); err != nil {
+		return nil, fmt.Errorf("load file %s: %w", filename, err)
+	}
+	if result.Service != nil {
+		if err := checkMixins(result.Service.Mixins, true); err != nil {
+			return nil, fmt.Errorf("load file %s: %w", filename, err)
+		}
+	}
+	for _, svc := range result.Services {
+		if err := checkMixins(svc.Mixins, true); err != nil {
+			return nil, fmt.Errorf("load file %s: service %s: %w", filename, svc.Name, err)
+		}
+	}
 	return result, nil
+}
+
+func checkMixins(mixins []Mixin, allowUse bool) error {
+	for _, m := range mixins {
+		if m.Use == "" {
+			continue
+		}
+		if !allowUse {
+			return fmt.Errorf("mixin %q: use is allowed only within a service, server, resource, or endpoint", m.Use)
+		}
+		def := m
+		def.Use, def.Schema = "", ""
+		if !reflect.ValueOf(def).IsZero() {
+			return fmt.Errorf("mixin %q: use cannot be combined with the definition of a mixin", m.Use)
+		}
+	}
+	return nil
 }
 
 func (s sourcer) unmarshal(format fileFormat, v any) error {

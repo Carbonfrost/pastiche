@@ -1,0 +1,5 @@
+$schema: "pastiche:resource"
+name: sourced
+get:
+  mixins:
+    - use: "@example/gateway.auth"

@@ -1,0 +1,19 @@
+services:
+  - name: "@example/orders"
+    mixins:
+      - name: local
+        headers:
+          X-Local: "1"
+      - use: local
+    servers:
+      - name: production
+        baseUrl: https://example.com/
+        mixins:
+          - use: "@example/gateway.auth"
+    resources:
+      - name: r
+        mixins:
+          - use: "@example/gateway.auth"
+        get:
+          mixins:
+            - use: verbose

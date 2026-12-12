@@ -192,6 +192,183 @@ var _ = Describe("Mixin", func() {
 	})
 })
 
+var _ = Describe("Mixin use", func() {
+
+	var (
+		exampleFile = func() *config.File {
+			return &config.File{
+				Services: []config.Service{
+					{
+						Name: "@example/gateway",
+						Mixins: []config.Mixin{
+							{
+								Name: "auth",
+								Headers: config.ValuesFromMap(map[string][]string{
+									"Authorization": {"gateway"},
+									"X-Layer":       {"gateway.auth"},
+								}),
+								Body: `{"from":"gateway.auth"}`,
+							},
+						},
+					},
+					{
+						Name: "a",
+						Mixins: []config.Mixin{
+							{
+								Name: "local",
+								Headers: config.ValuesFromMap(map[string][]string{
+									"X-Local": {"service"},
+								}),
+							},
+							{Use: "local"},
+						},
+						Servers: []config.Server{
+							{Name: "default", BaseURL: "https://example.com"},
+						},
+						Resources: []config.Resource{
+							{
+								Name:   "b",
+								URI:    "b",
+								Mixins: []config.MixinUse{{Use: "@example/gateway.auth"}},
+								Headers: config.ValuesFromMap(map[string][]string{
+									"X-Layer": {"resource"},
+								}),
+								Get: &config.Endpoint{},
+								Post: &config.Endpoint{
+									Body: `{"from":"endpoint"}`,
+								},
+							},
+							{
+								Name:   "c",
+								URI:    "c",
+								Mixins: []config.MixinUse{{Use: "@example/gateway.auth"}},
+								Get: &config.Endpoint{
+									Mixins: []config.MixinUse{{Use: "global"}},
+								},
+							},
+							{
+								Name:   "d",
+								URI:    "d",
+								Mixins: []config.MixinUse{{Use: "@example/gateway.auth"}},
+								Get: &config.Endpoint{
+									Mixins: []config.MixinUse{{Use: "@example/gateway.auth"}},
+								},
+							},
+							{
+								Name:   "missing",
+								URI:    "missing",
+								Mixins: []config.MixinUse{{Use: "@example/gateway.nope"}},
+							},
+						},
+					},
+				},
+				Mixins: []config.Mixin{
+					{
+						Name: "global",
+						Headers: config.ValuesFromMap(map[string][]string{
+							"X-Layer": {"global"},
+						}),
+						Query: config.ValuesFromMap(map[string][]string{
+							"g": {"1"},
+						}),
+					},
+				},
+			}
+		}
+
+		subject *model.Model
+	)
+
+	BeforeEach(func() {
+		subject = model.New(exampleFile())
+	})
+
+	var eval = func(spec string, method string, mixins ...string) *model.Request {
+		GinkgoHelper()
+		rr, err := subject.Resolve(strings.Fields(spec), "default", method, mixins...)
+		Expect(err).NotTo(HaveOccurred())
+
+		merged, err := model.NewRequest(rr)
+		Expect(err).NotTo(HaveOccurred())
+		return merged
+	}
+
+	Describe("Mixin", func() {
+
+		It("obtains a mixin of a service by its qualified name", func() {
+			mx, ok := subject.Mixin("@example/gateway.auth")
+			Expect(ok).To(BeTrue())
+			Expect(mx.Name).To(Equal("auth"))
+		})
+
+		It("reports when the service of a qualified name is not defined", func() {
+			_, ok := subject.Mixin("@example/nope.auth")
+			Expect(ok).To(BeFalse())
+		})
+
+		It("doesn't obtain a mixin of a service by its unqualified name", func() {
+			_, ok := subject.Mixin("auth")
+			Expect(ok).To(BeFalse())
+		})
+	})
+
+	It("applies the mixin which the resource uses", func() {
+		Expect(eval("a b", "GET").Headers).To(HaveKeyWithValue("Authorization", []string{"gateway"}))
+	})
+
+	It("applies the mixin which the service uses by its unqualified name", func() {
+		Expect(eval("a b", "GET").Headers).To(HaveKeyWithValue("X-Local", []string{"service"}))
+	})
+
+	It("prefers the values of the layer which uses the mixin", func() {
+		Expect(eval("a b", "GET").Headers).To(HaveKeyWithValue("X-Layer", []string{"resource"}))
+	})
+
+	It("applies the mixin which the endpoint uses after the one the resource uses", func() {
+		merged := eval("a c", "GET")
+		Expect(merged.Headers).To(HaveKeyWithValue("X-Layer", []string{"global"}))
+		Expect(merged.Headers).To(HaveKeyWithValue("Authorization", []string{"gateway"}))
+		Expect(merged.URL.String()).To(Equal("https://example.com/c?g=1"))
+	})
+
+	It("applies a mixin named on the command line after the mixins which are used", func() {
+		Expect(eval("a b", "GET", "global").Headers).To(HaveKeyWithValue("X-Layer", []string{"global"}))
+	})
+
+	It("selects a mixin on the command line by its qualified name", func() {
+		Expect(eval("a c", "GET", "@example/gateway.auth").Headers).To(
+			HaveKeyWithValue("X-Layer", []string{"gateway.auth"}))
+	})
+
+	It("applies a mixin which several layers use only once", func() {
+		rr, err := subject.Resolve(strings.Fields("a d"), "default", "GET")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(names(rr.Used.All())).To(Equal([]string{"local", "auth"}))
+	})
+
+	Describe("body", func() {
+
+		It("uses the body of the mixin which the resource uses", func() {
+			Expect(readAll(eval("a b", "GET").Body)).To(Equal(`{"from":"gateway.auth"}`))
+		})
+
+		It("prefers the body of the endpoint over the mixin which the resource uses", func() {
+			Expect(readAll(eval("a b", "POST").Body)).To(Equal(`{"from":"endpoint"}`))
+		})
+	})
+
+	It("reports an error when the mixin which is used is not defined", func() {
+		_, err := subject.Resolve(strings.Fields("a missing"), "default", "")
+		Expect(err).To(MatchError(`mixin not found: "@example/gateway.nope"`))
+	})
+
+	It("doesn't select the endpoint using the method of the mixin which is used", func() {
+		rr, err := subject.Resolve(strings.Fields("a b"), "default", "")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(rr.Endpoint.Method).To(Equal("GET"))
+	})
+})
+
 func names(mixins []*model.Mixin) []string {
 	res := make([]string, len(mixins))
 	for i, m := range mixins {

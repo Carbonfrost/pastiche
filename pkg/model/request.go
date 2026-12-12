@@ -165,20 +165,36 @@ func serverName(r *ResolvedResource) string {
 
 // bodyContent obtains the content of the request body from the most specific
 // layer which defines one.  A mixin, which the caller selected explicitly, is
-// more specific than the endpoint or the resource.
+// more specific than the endpoint or the resource.  A mixin which the endpoint
+// or the resource uses is less specific than the one which uses it.
 func bodyContent(r *ResolvedResource, scope *expanderScope) httpclient.Content {
-	for _, m := range slices.Backward(r.Mixins) {
-		if content := newContent(m.Form, m.Body, m.RawBody, scope); content != nil {
-			return content
+	fromMixins := func(mixins []*Mixin) httpclient.Content {
+		for _, m := range slices.Backward(mixins) {
+			if content := newContent(m.Form, m.Body, m.RawBody, scope); content != nil {
+				return content
+			}
 		}
+		return nil
+	}
+
+	if content := fromMixins(r.Mixins); content != nil {
+		return content
 	}
 	if ep := r.Endpoint; ep != nil {
 		if content := newContent(ep.Form, ep.Body, ep.RawBody, scope); content != nil {
 			return content
 		}
+		if content := fromMixins(r.Used.Endpoint); content != nil {
+			return content
+		}
 	}
 	if res := r.Resource; res != nil {
-		return newContent(res.Form, res.Body, res.RawBody, scope)
+		if content := newContent(res.Form, res.Body, res.RawBody, scope); content != nil {
+			return content
+		}
+		if n := len(r.Used.Lineage); n > 0 {
+			return fromMixins(r.Used.Lineage[n-1])
+		}
 	}
 	return nil
 }

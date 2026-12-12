@@ -315,6 +315,26 @@ var _ = Describe("Config", func() {
 				)),
 			),
 			Entry(
+				"mixin use",
+				"mixin_use.yml",
+				haveServices(ContainElement(MatchFields(IgnoreExtras, Fields{
+					"Name": Equal("@example/orders"),
+					"Mixins": ConsistOf(
+						MatchFields(IgnoreExtras, Fields{"Name": Equal("local")}),
+						config.Mixin{Use: "local"},
+					),
+					"Servers": ConsistOf(MatchFields(IgnoreExtras, Fields{
+						"Mixins": ConsistOf(config.MixinUse{Use: "@example/gateway.auth"}),
+					})),
+					"Resources": ConsistOf(MatchFields(IgnoreExtras, Fields{
+						"Mixins": ConsistOf(config.MixinUse{Use: "@example/gateway.auth"}),
+						"Get": PointTo(MatchFields(IgnoreExtras, Fields{
+							"Mixins": ConsistOf(config.MixinUse{Use: "verbose"}),
+						})),
+					})),
+				}))),
+			),
+			Entry(
 				"query",
 				"query.yml",
 				haveResources(ContainElement(
@@ -363,6 +383,21 @@ var _ = Describe("Config", func() {
 				"unknown attributes",
 				"unknown-attributes.yml",
 				MatchError(ContainSubstring(`unknown object member name "unknownAttribute"`)),
+			),
+			Entry(
+				"mixin use combined with a definition",
+				"error_mixinUseAndDefinition.yml",
+				MatchError(ContainSubstring(`mixin "@example/gateway.auth": use cannot be combined with the definition of a mixin`)),
+			),
+			Entry(
+				"mixin use outside of a service",
+				"error_mixinUseOutsideService.yml",
+				MatchError(ContainSubstring(`mixin "@example/gateway.auth": use is allowed only within a service, server, resource, or endpoint`)),
+			),
+			Entry(
+				"mixin definition within a resource",
+				"error_mixinDefinitionInResource.yml",
+				MatchError(ContainSubstring(`unknown object member name "headers" within "/resources/0/mixins/0"`)),
 			),
 			Entry(
 				"included file with unknown attributes",

@@ -1,0 +1,5 @@
+name: a
+mixins:
+  - use: "@example/gateway.auth"
+    headers:
+      X-Header: "1"

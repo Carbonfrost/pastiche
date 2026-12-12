@@ -91,7 +91,7 @@
     },
     "mixins": {
       "type": "array",
-      "description": "Named bags of request values which can be applied to a request from the command line.",
+      "description": "Named bags of request values which can be applied to a request from the command line. When the file defines a single service inline, these also belong to that service and may include references (with use) to the mixins which it uses.",
       "items": {
         "$ref": "#/$defs/mixin"
       }
@@ -310,6 +310,13 @@
           "items": {
             "$ref": "#/$defs/output"
           }
+        },
+        "mixins": {
+          "type": "array",
+          "description": "Mixins which the service defines, and references (with use) to the mixins which the service uses.",
+          "items": {
+            "$ref": "#/$defs/mixin"
+          }
         }
       },
       "additionalProperties": false
@@ -385,6 +392,13 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/output"
+          }
+        },
+        "mixins": {
+          "type": "array",
+          "description": "References to the mixins which this server uses.",
+          "items": {
+            "$ref": "#/$defs/mixinUse"
           }
         }
       },
@@ -501,6 +515,13 @@
           "items": {
             "$ref": "#/$defs/output"
           }
+        },
+        "mixins": {
+          "type": "array",
+          "description": "References to the mixins which this resource uses.",
+          "items": {
+            "$ref": "#/$defs/mixinUse"
+          }
         }
       },
       "additionalProperties": false
@@ -570,6 +591,13 @@
           "items": {
             "$ref": "#/$defs/output"
           }
+        },
+        "mixins": {
+          "type": "array",
+          "description": "References to the mixins which this endpoint uses.",
+          "items": {
+            "$ref": "#/$defs/mixinUse"
+          }
         }
       },
       "additionalProperties": false
@@ -637,7 +665,7 @@
     },
     "mixin": {
       "type": "object",
-      "description": "A named bag of the values which propagate into a request. A mixin is applied as the last layer when a request is resolved, so its values are the most specific ones.",
+      "description": "A named bag of the values which propagate into a request, or, when use is given, a reference to such a mixin. A mixin named on the command line is applied as the last layer when a request is resolved, so its values are the most specific ones. A mixin which a service, server, resource, or endpoint uses is applied just before the values of that context.",
       "anyOf": [
         {
           "required": [
@@ -647,6 +675,11 @@
         {
           "required": [
             "source"
+          ]
+        },
+        {
+          "required": [
+            "use"
           ]
         }
       ],
@@ -661,6 +694,10 @@
         "source": {
           "type": "string",
           "description": "Path of another file, relative to this one, whose contents define this mixin."
+        },
+        "use": {
+          "type": "string",
+          "description": "Name of a mixin to apply within the enclosing service instead of defining one. Cannot be combined with the other members. The name is either the name of a mixin which the same service defines, the name of a mixin defined at the top level, or a qualified name such as @example/gateway.auth, which names the mixin auth that the service @example/gateway defines."
         },
         "comment": {
           "type": "string",
@@ -710,6 +747,103 @@
         },
         "auth": {
           "$ref": "#/$defs/auth"
+        }
+      },
+      "additionalProperties": false,
+      "not": {
+        "description": "A reference to a mixin cannot also define one.",
+        "required": [
+          "use"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "name"
+            ]
+          },
+          {
+            "required": [
+              "source"
+            ]
+          },
+          {
+            "required": [
+              "comment"
+            ]
+          },
+          {
+            "required": [
+              "title"
+            ]
+          },
+          {
+            "required": [
+              "description"
+            ]
+          },
+          {
+            "required": [
+              "tags"
+            ]
+          },
+          {
+            "required": [
+              "links"
+            ]
+          },
+          {
+            "required": [
+              "method"
+            ]
+          },
+          {
+            "required": [
+              "headers"
+            ]
+          },
+          {
+            "required": [
+              "query"
+            ]
+          },
+          {
+            "required": [
+              "form"
+            ]
+          },
+          {
+            "required": [
+              "body"
+            ]
+          },
+          {
+            "required": [
+              "rawBody"
+            ]
+          },
+          {
+            "required": [
+              "vars"
+            ]
+          },
+          {
+            "required": [
+              "auth"
+            ]
+          }
+        ]
+      }
+    },
+    "mixinUse": {
+      "type": "object",
+      "description": "Refers to a mixin, which is applied within this context just before the values which the context itself defines, so those values win.",
+      "required": [
+        "use"
+      ],
+      "properties": {
+        "use": {
+          "type": "string",
+          "description": "Name of the mixin to apply within this context. The name is either the name of a mixin which the same service defines, the name of a mixin defined at the top level, or a qualified name such as @example/gateway.auth, which names the mixin auth that the service @example/gateway defines."
         }
       },
       "additionalProperties": false

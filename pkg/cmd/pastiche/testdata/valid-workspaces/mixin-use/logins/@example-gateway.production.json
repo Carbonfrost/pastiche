@@ -1,0 +1,6 @@
+{
+  "name": "@example/gateway",
+  "server": "production",
+  "token": "g4teway",
+  "expires": "2999-01-02T03:04:05Z"
+}

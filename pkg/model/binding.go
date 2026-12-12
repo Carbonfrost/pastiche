@@ -14,6 +14,7 @@ func service(v config.Service) *Service {
 	for i, s := range v.Servers {
 		servers[i] = server(s)
 	}
+	mixinDefs, mixinUses := splitMixins(v.Mixins)
 	return &Service{
 		Name:        v.Name,
 		Comment:     v.Comment,
@@ -31,14 +32,40 @@ func service(v config.Service) *Service {
 				},
 			},
 		},
-		Links:   links(v.Links),
-		Vars:    v.Vars,
-		Client:  client(v.Client),
-		Auth:    auth(v.Auth),
-		Output:  outputs(v.Output),
-		Secrets: secrets(v.Secrets),
-		Params:  params(v.Params),
+		Links:     links(v.Links),
+		Vars:      v.Vars,
+		Client:    client(v.Client),
+		Auth:      auth(v.Auth),
+		Output:    outputs(v.Output),
+		Secrets:   secrets(v.Secrets),
+		Params:    params(v.Params),
+		Mixins:    mixinDefs,
+		UseMixins: mixinUses,
 	}
+}
+
+// splitMixins separates the mixins which are defined from the names of the
+// mixins which are used
+func splitMixins(mixins []config.Mixin) (defs []*Mixin, uses []string) {
+	for _, m := range mixins {
+		if m.Use != "" {
+			uses = append(uses, m.Use)
+			continue
+		}
+		defs = append(defs, mixin(m))
+	}
+	return
+}
+
+func useMixins(uses []config.MixinUse) []string {
+	if len(uses) == 0 {
+		return nil
+	}
+	res := make([]string, len(uses))
+	for i, u := range uses {
+		res[i] = u.Use
+	}
+	return res
 }
 
 func mustParseURITemplate(t string) *uritemplates.URITemplate {
@@ -65,6 +92,7 @@ func server(s config.Server) *Server {
 		Auth:        auth(s.Auth),
 		Output:      outputs(s.Output),
 		Secrets:     secrets(s.Secrets),
+		UseMixins:   useMixins(s.Mixins),
 	}
 }
 
@@ -87,6 +115,7 @@ func resource(r config.Resource) *Resource {
 		Params:      params(r.Params),
 		Auth:        auth(r.Auth),
 		Output:      outputs(r.Output),
+		UseMixins:   useMixins(r.Mixins),
 	}
 	if r.Get != nil {
 		res.Endpoints = append(res.Endpoints, endpoint("GET", r.Get))
@@ -147,6 +176,7 @@ func endpoint(method string, r *config.Endpoint) *Endpoint {
 		Form:        valuesFromHeader(r.Form),
 		Auth:        auth(r.Auth),
 		Output:      outputs(r.Output),
+		UseMixins:   useMixins(r.Mixins),
 	}
 }
 

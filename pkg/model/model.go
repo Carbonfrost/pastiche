@@ -6,6 +6,7 @@ package model
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -48,6 +49,13 @@ type Service struct {
 	Auth        Auth
 	Output      []*Output
 	Secrets     []*Secret
+
+	// Mixins are the mixins which the service defines, which are named
+	// using the service name as a qualifier, as in @example/gateway.auth
+	Mixins []*Mixin
+
+	// UseMixins are the names of the mixins which the service uses
+	UseMixins []string
 }
 
 type Server struct {
@@ -66,6 +74,7 @@ type Server struct {
 	Auth        Auth
 	Output      []*Output
 	Secrets     []*Secret
+	UseMixins   []string
 }
 
 type Resource struct {
@@ -88,6 +97,7 @@ type Resource struct {
 	Params      []*Param
 	Auth        Auth
 	Output      []*Output
+	UseMixins   []string
 }
 
 type Endpoint struct {
@@ -107,6 +117,7 @@ type Endpoint struct {
 	Params      []*Param
 	Auth        Auth
 	Output      []*Output
+	UseMixins   []string
 }
 
 type Link struct {
@@ -349,11 +360,34 @@ type ResolvedResource struct {
 	// order that they are applied.
 	Mixins []*Mixin
 
+	// Used are the mixins which the layers of the resource use
+	Used UsedMixins
+
 	Output  []*Output
 	Secrets []*Secret
 	Client  Client
 	Params  []*Param
 	model   *Model
+}
+
+// UsedMixins are the mixins which each layer of a resolved resource uses.  A
+// mixin which a layer uses is applied just before that layer, so the values
+// which the layer itself defines win.
+type UsedMixins struct {
+	Service  []*Mixin
+	Lineage  [][]*Mixin
+	Endpoint []*Mixin
+	Server   []*Mixin
+}
+
+// All obtains all of the mixins which are used in the order that they apply
+func (u UsedMixins) All() []*Mixin {
+	res := slices.Clone(u.Service)
+	for _, l := range u.Lineage {
+		res = append(res, l...)
+	}
+	res = append(res, u.Endpoint...)
+	return append(res, u.Server...)
 }
 
 var looksLikeURLPattern = regexp.MustCompile(`^(unix|https?)://`)
@@ -381,8 +415,18 @@ func newModule(in config.FileOrModule) *Module {
 	mixins := make([]*Mixin, 0)
 
 	for _, file := range filesFromFileOrModule(in) {
+		defs, uses := splitMixins(file.Mixins)
+		mixins = append(mixins, defs...)
+
 		if file.Service != nil {
-			services = append(services, service(*file.Service))
+			svc := service(*file.Service)
+			services = append(services, svc)
+
+			// Top-level mixins of a file which defines one service belong to
+			// that service, though definitions also remain available by
+			// their unqualified names
+			svc.Mixins = append(svc.Mixins, defs...)
+			svc.UseMixins = append(svc.UseMixins, uses...)
 		}
 		for _, s := range file.Services {
 			services = append(services, service(s))
@@ -392,9 +436,6 @@ func newModule(in config.FileOrModule) *Module {
 		}
 		for _, v := range file.Flows {
 			flows = append(flows, flow(v))
-		}
-		for _, v := range file.Mixins {
-			mixins = append(mixins, mixin(v))
 		}
 	}
 	return &Module{
@@ -449,10 +490,39 @@ func (m *Model) VarSet(name string) (*VarSet, bool) {
 	return svc, ok
 }
 
-// Mixin obtains the mixin with the given name.
+// Mixin obtains the mixin with the given name.  The name is either the name
+// of a mixin defined at the top level or a qualified name such as
+// @example/gateway.auth, which names the mixin auth defined by the service
+// @example/gateway.
 func (m *Model) Mixin(name string) (*Mixin, bool) {
+	return m.mixinFrom(nil, name)
+}
+
+func (m *Model) mixinFrom(svc *Service, name string) (*Mixin, bool) {
+	if svcName, mixinName, ok := strings.Cut(name, "."); ok {
+		owner, ok := m.Service(svcName)
+		if !ok {
+			return nil, false
+		}
+		return owner.Mixin(mixinName)
+	}
+	if svc != nil {
+		if mx, ok := svc.Mixin(name); ok {
+			return mx, true
+		}
+	}
 	mx, ok := m.mixinsByName()[name]
 	return mx, ok
+}
+
+// Mixin obtains the mixin which the service defines with the given name.
+func (s *Service) Mixin(name string) (*Mixin, bool) {
+	for _, mx := range s.Mixins {
+		if mx.Name == name {
+			return mx, true
+		}
+	}
+	return nil, false
 }
 
 func (m *Model) Flow(name string) (*Flow, bool) {
@@ -523,7 +593,7 @@ func (m *Model) Resolve(spec ServiceSpec, server string, method string, mixins .
 		}
 	}
 
-	selected, err := m.selectMixins(mixins)
+	selected, err := m.selectMixins(svc, mixins)
 	if err != nil {
 		return nil, err
 	}
@@ -546,6 +616,11 @@ func (m *Model) Resolve(spec ServiceSpec, server string, method string, mixins .
 		return nil, fmt.Errorf("no endpoint defined for %v", spec.Path())
 	}
 
+	used, err := m.usedMixins(svc, lineage, ep, svr)
+	if err != nil {
+		return nil, err
+	}
+
 	rr := &ResolvedResource{
 		Service:  svc,
 		Resource: lineage[len(lineage)-1],
@@ -553,6 +628,7 @@ func (m *Model) Resolve(spec ServiceSpec, server string, method string, mixins .
 		Endpoint: ep,
 		Server:   svr,
 		Mixins:   selected,
+		Used:     used,
 		model:    m,
 	}
 	rr.Output = resolveOutput(rr)
@@ -562,22 +638,58 @@ func (m *Model) Resolve(spec ServiceSpec, server string, method string, mixins .
 	return rr, nil
 }
 
-// selectMixins looks up each mixin by name, preserving the order in which
-// they were named
-func (m *Model) selectMixins(names []string) ([]*Mixin, error) {
+// selectMixins looks up each mixin by name from within the service,
+// preserving the order in which they were named
+func (m *Model) selectMixins(svc *Service, names []string) ([]*Mixin, error) {
 	if len(names) == 0 {
 		return nil, nil
 	}
 
 	res := make([]*Mixin, len(names))
 	for i, name := range names {
-		mx, ok := m.Mixin(name)
+		mx, ok := m.mixinFrom(svc, name)
 		if !ok {
 			return nil, fmt.Errorf("mixin not found: %q", name)
 		}
 		res[i] = mx
 	}
 	return res, nil
+}
+
+// usedMixins looks up the mixins which each layer uses.  A mixin which more
+// than one layer uses is applied only once, at the first layer to use it.
+func (m *Model) usedMixins(svc *Service, lineage []*Resource, ep *Endpoint, svr *Server) (UsedMixins, error) {
+	var (
+		res  UsedMixins
+		errs []error
+		seen = map[*Mixin]bool{}
+	)
+	use := func(names []string) []*Mixin {
+		var mixins []*Mixin
+		for _, name := range names {
+			mx, ok := m.mixinFrom(svc, name)
+			if !ok {
+				errs = append(errs, fmt.Errorf("mixin not found: %q", name))
+				continue
+			}
+			if !seen[mx] {
+				seen[mx] = true
+				mixins = append(mixins, mx)
+			}
+		}
+		return mixins
+	}
+
+	res.Service = use(svc.UseMixins)
+	res.Lineage = make([][]*Mixin, len(lineage))
+	for i, l := range lineage {
+		res.Lineage[i] = use(l.UseMixins)
+	}
+	res.Endpoint = use(ep.UseMixins)
+	if svr != nil {
+		res.Server = use(svr.UseMixins)
+	}
+	return res, errors.Join(errs...)
 }
 
 // mixinMethod obtains the request method which the mixins name, where the
@@ -758,6 +870,9 @@ func resolveLinks2(r *ResolvedResource) []Link {
 	if r.Endpoint != nil {
 		result = append(result, r.Endpoint.Links...)
 	}
+	for _, m := range r.Used.All() {
+		result = append(result, m.Links...)
+	}
 	for _, m := range r.Mixins {
 		result = append(result, m.Links...)
 	}
@@ -791,8 +906,9 @@ func resolveParams(r *ResolvedResource) []*Param {
 }
 
 // locate reduces a value across each layer of the resolved resource, from the
-// broadest to the most specific.  Mixins, which the caller selected explicitly,
-// are the last layer of all.
+// broadest to the most specific.  The mixins which a layer uses are applied
+// just before that layer.  Mixins, which the caller selected explicitly, are
+// the last layer of all.
 func locate[T any](
 	r *ResolvedResource,
 	reducer func(T, T) T,
@@ -804,31 +920,39 @@ func locate[T any](
 	onMixin func(*Mixin) T) T {
 
 	res := initial
+	applyMixins := func(mixins []*Mixin) {
+		if onMixin != nil {
+			for _, m := range mixins {
+				res = reducer(res, onMixin(m))
+			}
+		}
+	}
 
+	applyMixins(r.Used.Service)
 	if onService != nil && r.Service != nil {
 		res = reducer(res, onService(r.Service))
 	}
 
-	if onResource != nil {
-		for _, l := range r.Lineage {
+	for i, l := range r.Lineage {
+		if i < len(r.Used.Lineage) {
+			applyMixins(r.Used.Lineage[i])
+		}
+		if onResource != nil {
 			res = reducer(res, onResource(l))
 		}
 	}
 
+	applyMixins(r.Used.Endpoint)
 	if onEndpoint != nil && r.Endpoint != nil {
 		res = reducer(res, onEndpoint(r.Endpoint))
 	}
 
+	applyMixins(r.Used.Server)
 	if onServer != nil && r.Server != nil {
 		res = reducer(res, onServer(r.Server))
 	}
 
-	if onMixin != nil {
-		for _, m := range r.Mixins {
-			res = reducer(res, onMixin(m))
-		}
-	}
-
+	applyMixins(r.Mixins)
 	return res
 }
 
