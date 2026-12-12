@@ -1,0 +1,8 @@
+name: "@example/orders"
+servers:
+  - name: production
+    baseUrl: __TEST_SERVER_BASE_URL__
+resources:
+  - name: r
+    query:
+      id: "${id}"

@@ -138,6 +138,12 @@ var _ = Describe("Integration", Label("integration"), Ordered, func() {
 				Expect(receivedQuery).To(Equal("ABC"))
 			})
 
+			It("accepts a fully qualified path when no varset matches the service name", func() {
+				err := run("pastiche fetch @example/orders r -Kid=@example/customers.loyal.id")
+				Expect(err).NotTo(HaveOccurred())
+				Expect(receivedQuery).To(Equal("ABC"))
+			})
+
 			It("reports an unknown varset in a fully qualified path", func() {
 				err := run("pastiche fetch @example/customers r -Kid=@example/missing.loyal.id")
 				Expect(err).To(MatchError(ContainSubstring("varset not found")))

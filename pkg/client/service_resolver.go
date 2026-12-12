@@ -158,10 +158,6 @@ func (s *serviceResolver) resolveContextVars(ctx context.Context) error {
 		return nil
 	}
 
-	vs := s.ContextVarSet(ctx)
-	if vs == nil {
-		return fmt.Errorf("varset not found: %q", s.contextName(ctx))
-	}
 	explicit := s.explicitContextName(ctx) != ""
 
 	for _, p := range s.contextParams {
