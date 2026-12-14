@@ -10,24 +10,11 @@ import (
 	cli "github.com/Carbonfrost/joe-cli"
 	"github.com/Carbonfrost/joe-cli/extensions/color"
 	"github.com/Carbonfrost/joe-cli/extensions/marshal"
-	"github.com/Carbonfrost/joe-cli/extensions/table"
 	"github.com/Carbonfrost/pastiche/pkg/client"
 	"github.com/Carbonfrost/pastiche/pkg/internal/build"
 	"github.com/Carbonfrost/pastiche/pkg/internal/codec" // also ensures codecs are registered
 	"github.com/Carbonfrost/pastiche/pkg/server"
 	"github.com/Carbonfrost/pastiche/pkg/workspace"
-)
-
-const (
-	serviceTemplate = `Services:
-{{ Table "Unformatted" -}}
-    {{ range .Services }}
-    {{- Row -}}
-        {{- Cell "  " -}}
-        {{- Cell (.Name | Bold) -}}
-        {{- Cell .Title -}}
-    {{- end -}}
-{{- EndTable -}}`
 )
 
 func Run() {
@@ -43,10 +30,6 @@ func NewApp() *cli.App {
 		Version:  build.Version,
 		Uses: cli.Pipeline(
 			&color.Options{},
-			&table.Options{
-				Features: table.AllFeatures &^ table.UseTablesInHelpTemplate,
-			},
-			cli.RegisterTemplate("PasticheServices", serviceTemplate),
 			cli.ImplicitCommand("fetch"),
 
 			codecs(),

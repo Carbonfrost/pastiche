@@ -5,11 +5,10 @@
 package client
 
 import (
-	"cmp"
+	"bytes"
 	"context"
 	"fmt"
 	"io"
-	"slices"
 
 	"github.com/Carbonfrost/joe-cli"
 	"github.com/Carbonfrost/joe-cli-http/httpclient"
@@ -20,6 +19,7 @@ import (
 	"github.com/Carbonfrost/pastiche/pkg/contextual"
 	"github.com/Carbonfrost/pastiche/pkg/grpcclient"
 	"github.com/Carbonfrost/pastiche/pkg/model"
+	"github.com/Carbonfrost/pastiche/pkg/workspace"
 	"sigs.k8s.io/yaml"
 )
 
@@ -449,22 +449,16 @@ func tryContextResolve(c *cli.Context) (service *model.Service, res *model.Resou
 }
 
 func setDescription(c *cli.Context) error {
-	servicesData := func() any {
-		mo := contextual.Workspace(c).Model()
+	return c.SetDescription(&description{c})
+}
 
-		items := slices.Clone(mo.Services)
-		slices.SortFunc(items, func(x, y *model.Service) int {
-			return cmp.Compare(x.Name, y.Name)
-		})
+type description struct {
+	ctx context.Context
+}
 
-		return struct {
-			Services []*model.Service
-		}{
-			Services: items,
-		}
-	}
+func (d *description) String() string {
+	var out bytes.Buffer
+	workspace.DumpServices(d.ctx, &out)
 
-	return c.SetDescription(
-		c.Template("PasticheServices").BindFunc(servicesData),
-	)
+	return out.String()
 }

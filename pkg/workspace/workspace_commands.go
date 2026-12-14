@@ -5,7 +5,9 @@
 package workspace
 
 import (
+	"bytes"
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -24,6 +26,7 @@ import (
 	"github.com/Carbonfrost/joe-cli/extensions/template"
 	"github.com/Carbonfrost/pastiche/pkg/model"
 	"github.com/Carbonfrost/pastiche/pkg/workspace/logs"
+	"github.com/juju/ansiterm"
 )
 
 // Action provides a workspace action
@@ -587,24 +590,44 @@ func completeServices() cli.CompletionFunc {
 }
 
 func setDescription(c *cli.Context) error {
-	servicesData := func() any {
-		mo := FromContext(c).Model()
+	return c.SetDescription(&description{c})
+}
 
-		items := slices.Clone(mo.Services)
-		slices.SortFunc(items, func(x, y *model.Service) int {
-			return cmp.Compare(x.Name, y.Name)
-		})
+type description struct {
+	ctx context.Context
+}
 
-		return struct {
-			Services []*model.Service
-		}{
-			Services: items,
-		}
+func (d *description) String() string {
+	var out bytes.Buffer
+	DumpServices(d.ctx, &out)
+
+	return out.String()
+}
+
+func DumpServices(ctx context.Context, out io.Writer) {
+	mo := FromContext(ctx).Model()
+	tab := ansiterm.NewTabWriter(out, 1, 8, 2, ' ', tabwriter.StripEscape)
+	w := cli.NewWriter(tab)
+	w.SetColorCapable(true)
+
+	items := slices.Clone(mo.Services)
+	slices.SortFunc(items, func(x, y *model.Service) int {
+		return cmp.Compare(x.Name, y.Name)
+	})
+
+	w.WriteString("Services:")
+	w.WriteString("\n")
+	w.WriteString("\n")
+
+	for _, service := range items {
+		w.WriteString("      ")
+		w.Bold(service.Name)
+		w.WriteString("\t")
+
+		w.WriteString(service.Title)
+		w.WriteString("\n")
 	}
-
-	return c.SetDescription(
-		c.Template("PasticheServices").BindFunc(servicesData),
-	)
+	tab.Flush()
 }
 
 func exactOrUse[T any](useFactory func() bind.ActionBinder[T], paramsopt []T) bind.Binder[T] {
