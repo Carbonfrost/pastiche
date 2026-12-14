@@ -28,6 +28,8 @@ const (
 	outputOptions  = "Output options"
 )
 
+type Action = cli.Action
+
 type Request struct {
 	Spec   *model.ServiceSpec
 	Method string
@@ -47,7 +49,7 @@ func newParams[T any](action cli.Action, binder bind.Func[T]) bind.ActionBinder[
 }
 
 // SetType provides an action which sets the client type
-func SetType(v ...Type) cli.Action {
+func SetType(v ...Type) Action {
 	return cli.Pipeline(
 		&cli.Prototype{
 			Name:     "client",
@@ -63,7 +65,7 @@ func SetType(v ...Type) cli.Action {
 // Do provides the default action of the client which is to invoke it and print the results.
 // This can be assigned to the Uses pipeline to set up necessary prerequisites. The actual action
 // is [FetchAndPrint]
-func Do() cli.Action {
+func Do() Action {
 	return cli.Pipeline(
 		cli.Prototype{
 			HelpText: "Make a request using the given service",
@@ -119,7 +121,7 @@ func useImportParams() bind.ActionBinder[*ImportParams] {
 }
 
 // Open reveals a particular file or link in the editor or web browser
-func Open() cli.Action {
+func Open() Action {
 	return cli.Pipeline(
 		cli.Prototype{
 			Description: "View a given service configuration or link",
@@ -140,7 +142,7 @@ func Open() cli.Action {
 }
 
 // Import provides the action for importing a definition
-func Import() cli.Action {
+func Import() Action {
 	return cli.Pipeline(
 		cli.Prototype{
 			Description: "Import a service configuration from another format",
@@ -149,7 +151,7 @@ func Import() cli.Action {
 	)
 }
 
-func SetVarFromEnvVar(v ...*uritemplates.Var) cli.Action {
+func SetVarFromEnvVar(v ...*uritemplates.Var) Action {
 	return cli.Pipeline(
 		&cli.Prototype{
 			Name:     "param-env",
@@ -169,7 +171,7 @@ func SetVarFromEnvVar(v ...*uritemplates.Var) cli.Action {
 // fully qualified, as in @example/customers.loyal.id, to name the varset itself
 // when --context is not given.  An explicit --param always wins over a value
 // resolved this way.
-func SetContextParam(v ...*cli.NameValue) cli.Action {
+func SetContextParam(v ...*cli.NameValue) Action {
 	return cli.Pipeline(
 		&cli.Prototype{
 			Name:      "context-param",
@@ -185,7 +187,7 @@ func SetContextParam(v ...*cli.NameValue) cli.Action {
 }
 
 // FetchAndPrint invokes the client and prints the results.
-func FetchAndPrint() cli.Action {
+func FetchAndPrint() Action {
 	return cli.ActionOf(func(ctx context.Context) error {
 		if !cli.FromContext(ctx).Seen("service") {
 			return fmt.Errorf("required argument URL missing")
@@ -226,7 +228,7 @@ func fromClientType(c model.Client) Type {
 	return TypeUnspecified
 }
 
-func openSpec(r *Request, rel string) cli.Action {
+func openSpec(r *Request, rel string) Action {
 	return cli.ActionFunc(func(c *cli.Context) error {
 		request, err := resolveRequest(c, r)
 		if err != nil {

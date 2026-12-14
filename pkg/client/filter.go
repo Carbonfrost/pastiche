@@ -742,7 +742,7 @@ func escapeTabValue(s string) string {
 }
 
 // ListFilters provides an action which lists all filters available to the filter registry.
-func ListFilters() cli.Action {
+func ListFilters() Action {
 	return cli.Pipeline(
 		&cli.Prototype{
 			Name:     "list-filters",
@@ -753,7 +753,7 @@ func ListFilters() cli.Action {
 	)
 }
 
-func SetIncludeMetadata(f ...bool) cli.Action {
+func SetIncludeMetadata(f ...bool) Action {
 	return cli.Pipeline(
 		&cli.Prototype{
 			Name:     "include-meta",
@@ -767,7 +767,7 @@ func SetIncludeMetadata(f ...bool) cli.Action {
 
 // SetFilter provides an action which sets the filter which will be used in the response.
 // This also provides an accessory flag.
-func SetFilter(f ...Filter) cli.Action {
+func SetFilter(f ...Filter) Action {
 	actualBind := bind.Seq(provider.BindValue(), newFilterOrNamedOutput)
 	if len(f) > 0 {
 		actualBind = bind.Exact(f...)

@@ -95,7 +95,7 @@ func (c *Client) Type() Type {
 	return c.clientType
 }
 
-func (c *Client) Pipeline() cli.Action {
+func (c *Client) Pipeline() Action {
 	return c.Action
 }
 
@@ -104,7 +104,7 @@ func FromContext(c context.Context) *Client {
 	return c.Value(servicesKey).(*Client)
 }
 
-func defaultAction(c *Client) cli.Action {
+func defaultAction(c *Client) Action {
 	return cli.Pipeline(
 		c.http,
 		cli.RemoveArg(0), // Remove URL contributed by http client
@@ -125,13 +125,13 @@ func defaultAction(c *Client) cli.Action {
 }
 
 // ContextValue provides an action which sets the client into the context.
-func ContextValue(c *Client) cli.Action {
+func ContextValue(c *Client) Action {
 	return cli.WithContextValue(servicesKey, c)
 }
 
 // FlagsAndArgs provides an action which sets up flags and args used by the client.
 // Despite its name, the action contributes no args.
-func FlagsAndArgs() cli.Action {
+func FlagsAndArgs() Action {
 	return cli.Pipeline(
 		// Remove --header, --plaintext contributed by each client, which is replaced by
 		// SetHeader that binds to both
@@ -170,7 +170,7 @@ func FlagsAndArgs() cli.Action {
 
 // SetHeader provides an action which sets a header on both the HTTP and gRPC
 // clients.
-func SetHeader(v ...*httpclient.HeaderValue) cli.Action {
+func SetHeader(v ...*httpclient.HeaderValue) Action {
 	return cli.Pipeline(
 		&cli.Prototype{
 			Name:     "header",
@@ -185,7 +185,7 @@ func SetHeader(v ...*httpclient.HeaderValue) cli.Action {
 }
 
 // SetPlaintext provides an action which disables TLS on both the HTTP and gRPC clients
-func SetPlaintext(v ...bool) cli.Action {
+func SetPlaintext(v ...bool) Action {
 	return cli.Pipeline(
 		&cli.Prototype{
 			Name:     "plaintext",
@@ -290,7 +290,7 @@ func WithDefaultLocationResolver() Option {
 	return WithLocationResolver(sr)
 }
 
-func removeFlag[T comparable](filter func(target any) (T, bool), match T) cli.Action {
+func removeFlag[T comparable](filter func(target any) (T, bool), match T) Action {
 	return cli.ActionFunc(func(c *cli.Context) error {
 		for _, f := range c.Command().Flags {
 			if id, ok := filter(f); ok && id == match {
@@ -301,7 +301,7 @@ func removeFlag[T comparable](filter func(target any) (T, bool), match T) cli.Ac
 	})
 }
 
-func withBinding[V any](binder func(*Client, V) error, args []V) cli.Action {
+func withBinding[V any](binder func(*Client, V) error, args []V) Action {
 	return bind.Call2(binder, bind.FromContext(FromContext), bind.Exact(args...))
 }
 
