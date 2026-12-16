@@ -56,6 +56,13 @@
     "vars": {
       "$ref": "#/$defs/vars"
     },
+    "params": {
+      "type": "array",
+      "description": "Template parameters which the element accepts, with optional defaults.",
+      "items": {
+        "$ref": "#/$defs/param"
+      }
+    },
     "client": {
       "$ref": "#/$defs/client"
     },
@@ -233,6 +240,46 @@
       "description": "Variables available to the enclosing element and everything within it.",
       "additionalProperties": true
     },
+    "param": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the template variable which the param configures."
+        },
+        "default": {
+          "description": "Value to use when no other value is given for the variable. It is the final fallback for template expansion and expressions, and can be any value that vars allow."
+        },
+        "comment": {
+          "type": "string",
+          "description": "Internal comment; not intended for display."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short display name."
+        },
+        "description": {
+          "type": "string",
+          "description": "Longer description."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/link"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "service": {
       "type": "object",
       "anyOf": [
@@ -298,6 +345,13 @@
         },
         "vars": {
           "$ref": "#/$defs/vars"
+        },
+        "params": {
+          "type": "array",
+          "description": "Template parameters which the element accepts, with optional defaults.",
+          "items": {
+            "$ref": "#/$defs/param"
+          }
         },
         "client": {
           "$ref": "#/$defs/client"
@@ -384,6 +438,13 @@
         },
         "vars": {
           "$ref": "#/$defs/vars"
+        },
+        "params": {
+          "type": "array",
+          "description": "Template parameters which the element accepts, with optional defaults.",
+          "items": {
+            "$ref": "#/$defs/param"
+          }
         },
         "auth": {
           "$ref": "#/$defs/auth"
@@ -507,6 +568,13 @@
         "vars": {
           "$ref": "#/$defs/vars"
         },
+        "params": {
+          "type": "array",
+          "description": "Template parameters which the element accepts, with optional defaults.",
+          "items": {
+            "$ref": "#/$defs/param"
+          }
+        },
         "auth": {
           "$ref": "#/$defs/auth"
         },
@@ -582,6 +650,13 @@
         },
         "vars": {
           "$ref": "#/$defs/vars"
+        },
+        "params": {
+          "type": "array",
+          "description": "Template parameters which the element accepts, with optional defaults.",
+          "items": {
+            "$ref": "#/$defs/param"
+          }
         },
         "auth": {
           "$ref": "#/$defs/auth"
