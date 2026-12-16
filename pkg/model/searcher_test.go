@@ -265,6 +265,59 @@ var _ = Describe("Search", func() {
 		),
 	)
 
+	var _ = Describe("mixins defined by services", func() {
+
+		// Services come from a services list, and a single-service file whose
+		// top-level mixins belong to its service as well as being global
+		searchMixinsModel := func() *model.Model {
+			return model.New(&config.Module{
+				Files: []*config.File{
+					{
+						Services: []config.Service{
+							{
+								Name:   "@example/gateway",
+								Mixins: []config.Mixin{{Name: "auth"}, {Name: "trace", Metadata: config.Metadata{Tags: []string{"public"}}}},
+							},
+							{
+								Name:   "@example/orders",
+								Mixins: []config.Mixin{{Name: "audit"}, {Use: "@example/gateway.auth"}},
+							},
+						},
+					},
+					{
+						Service: &config.Service{Name: "@example/single"},
+						Mixins:  []config.Mixin{{Name: "global"}},
+					},
+				},
+			})
+		}
+
+		It("lists mixins defined by services in a services list, once each", func() {
+			Expect(itemNames(searchMixinsModel().Search(&model.SearchCriteria{Kind: model.ItemKindMixin}))).To(
+				ConsistOf("mixin:global", "mixin:auth", "mixin:trace", "mixin:audit"),
+			)
+		})
+
+		It("names a mixin defined by a service with a qualified name", func() {
+			Expect(itemNames(searchMixinsModel().Search(&model.SearchCriteria{
+				Kind: model.ItemKindMixin, Spec: spec("@example/gateway", "auth"),
+			}))).To(Equal([]string{"mixin:auth"}))
+		})
+
+		It("filters mixins defined by services by tag", func() {
+			Expect(itemNames(searchMixinsModel().Search(&model.SearchCriteria{
+				Kind: model.ItemKindMixin, IncludeTags: []string{"public"},
+			}))).To(Equal([]string{"mixin:trace"}))
+		})
+
+		It("reports an unknown mixin of a service", func() {
+			_, err := searchMixinsModel().Search(&model.SearchCriteria{
+				Kind: model.ItemKindMixin, Spec: spec("@example/gateway", "nope"),
+			}).Results()
+			Expect(err).To(MatchError(`mixin not found: "@example/gateway.nope"`))
+		})
+	})
+
 })
 
 var _ = Describe("ItemKind", func() {

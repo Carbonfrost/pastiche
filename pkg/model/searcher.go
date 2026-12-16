@@ -180,18 +180,9 @@ func (s *varSetSearcher) Results() (iter.Seq[Item], error) {
 }
 
 func (s *mixinSearcher) Results() (iter.Seq[Item], error) {
-	name, err := s.simpleName("mixin")
+	items, err := s.mixins()
 	if err != nil {
 		return nil, err
-	}
-
-	items := s.model.Mixins
-	if name != "" {
-		mx, ok := s.model.Mixin(name)
-		if !ok {
-			return nil, fmt.Errorf("mixin not found: %q", name)
-		}
-		items = []*Mixin{mx}
 	}
 
 	return func(yield func(Item) bool) {
@@ -204,6 +195,48 @@ func (s *mixinSearcher) Results() (iter.Seq[Item], error) {
 			}
 		}
 	}, nil
+}
+
+func (s *mixinSearcher) mixins() ([]*Mixin, error) {
+	spec := s.criteria.Spec
+	if spec != nil && len(*spec) == 2 {
+		if svc, ok := s.model.Service((*spec)[0]); ok {
+			mx, ok := svc.Mixin((*spec)[1])
+			if !ok {
+				return nil, fmt.Errorf("mixin not found: %q", spec.Path())
+			}
+			return []*Mixin{mx}, nil
+		}
+	}
+
+	name, err := s.simpleName("mixin")
+	if err != nil {
+		return nil, err
+	}
+	if name != "" {
+		mx, ok := s.model.Mixin(name)
+		if !ok {
+			return nil, fmt.Errorf("mixin not found: %q", name)
+		}
+		return []*Mixin{mx}, nil
+	}
+
+	seen := map[*Mixin]bool{}
+	var items []*Mixin
+	add := func(mixins []*Mixin) {
+		for _, mx := range mixins {
+			if !seen[mx] {
+				seen[mx] = true
+				items = append(items, mx)
+			}
+		}
+	}
+
+	add(s.model.Mixins)
+	for _, svc := range s.model.Services {
+		add(svc.Mixins)
+	}
+	return items, nil
 }
 
 func (s *flowSearcher) Results() (iter.Seq[Item], error) {
