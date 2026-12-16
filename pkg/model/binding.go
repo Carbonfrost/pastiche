@@ -224,6 +224,7 @@ func params(params []config.Param) []*Param {
 			Description: p.Description,
 			Tags:        p.Tags,
 			Links:       links(p.Links),
+			Default:     p.Default,
 		}
 	}
 	return res

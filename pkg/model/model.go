@@ -177,6 +177,7 @@ type Param struct {
 	Description string
 	Tags        []string
 	Links       []Link
+	Default     any
 }
 
 type Mixin struct {
@@ -854,6 +855,38 @@ func resolveVars(r *ResolvedResource) map[string]any {
 		func(s *Service) map[string]any { return s.Vars },
 		func(m *Mixin) map[string]any { return m.Vars },
 	)
+}
+
+func resolveParamDefaults(r *ResolvedResource) map[string]any {
+	return locate(
+		r,
+		reduceParamDefaults,
+		map[string]any{},
+		func(d *Endpoint) map[string]any { return paramDefaults(d.Params) },
+		func(r *Resource) map[string]any { return paramDefaults(r.Params) },
+		func(s *Server) map[string]any { return paramDefaults(s.Params) },
+		func(s *Service) map[string]any { return paramDefaults(s.Params) },
+		nil,
+	)
+}
+
+func paramDefaults(params []*Param) map[string]any {
+	var res map[string]any
+	for _, p := range params {
+		if p.Name == "" || p.Default == nil {
+			continue
+		}
+		if res == nil {
+			res = map[string]any{}
+		}
+		res[p.Name] = p.Default
+	}
+	return res
+}
+
+func reduceParamDefaults(x, y map[string]any) map[string]any {
+	maps.Copy(x, y)
+	return x
 }
 
 func resolveLinks2(r *ResolvedResource) []Link {

@@ -294,6 +294,8 @@ func (s *ServiceSpec) UnmarshalJSON(data []byte) error {
 type Param struct {
 	Name string `json:"name"`
 	Metadata
+
+	Default any `json:"default,omitempty"`
 }
 
 func (f *File) Name() string {

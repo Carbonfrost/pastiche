@@ -108,7 +108,9 @@ func (b *requestBuilder) build(r *ResolvedResource) (*Request, error) {
 		return nil, err
 	}
 
-	combinedVars := resolveVars(r)
+	// Param defaults are the final fallback, so any var overrides them
+	combinedVars := resolveParamDefaults(r)
+	maps.Copy(combinedVars, resolveVars(r))
 	maps.Copy(combinedVars, b.vars)
 
 	scope := &expanderScope{

@@ -172,6 +172,71 @@ var _ = Describe("Resolve", func() {
 			Expect(params[0].Title).To(Equal("Service Level"))
 			Expect(params[0].Description).To(Equal("Service desc"))
 		})
+
+		Context("defaults", func() {
+			var rr *model.ResolvedResource
+
+			BeforeEach(func() {
+				m := model.New(&config.File{
+					Services: []config.Service{
+						{
+							Name: "@go/pkg",
+							Servers: []config.Server{
+								{Name: "default", BaseURL: "https://example.com"},
+							},
+							Vars: map[string]any{"fromVars": "vars"},
+							Params: []config.Param{
+								{Name: "fromVars", Default: "ignored"},
+							},
+							Resources: []config.Resource{
+								{
+									Name: "pkg",
+									URI:  "/v1/package/{path}{?module,fromVars}",
+									Params: []config.Param{
+										{Name: "module", Default: "golang.org/x/time/rate"},
+										{Name: "path"},
+									},
+									Get: &config.Endpoint{
+										Query: config.ValuesFromMap(map[string][]string{"q": {"${module}"}}),
+										Params: []config.Param{
+											{Name: "module", Default: "endpoint/wins"},
+										},
+									},
+								},
+							},
+						},
+					},
+				})
+
+				var err error
+				rr, err = m.Resolve(strings.Fields("@go/pkg pkg"), "default", "")
+				Expect(err).NotTo(HaveOccurred())
+			})
+
+			It("converts the default from configuration", func() {
+				Expect(rr.Params).To(ContainElement(HaveField("Default", "golang.org/x/time/rate")))
+			})
+
+			It("uses the default for template expansion and the expander", func() {
+				req, err := model.NewRequest(rr, model.WithVars(map[string]any{"path": "p"}))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(req.URL.Path).To(Equal("/v1/package/p"))
+				Expect(req.URL.Query()).To(HaveKeyWithValue("module", []string{"endpoint/wins"}))
+				Expect(req.URL.Query()).To(HaveKeyWithValue("q", []string{"endpoint/wins"}))
+			})
+
+			It("prefers explicit vars over defaults", func() {
+				req, err := model.NewRequest(rr, model.WithVars(map[string]any{"path": "p", "module": "x/y"}))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(req.URL.Query()).To(HaveKeyWithValue("module", []string{"x/y"}))
+			})
+
+			It("prefers vars defined in configuration over defaults", func() {
+				req, err := model.NewRequest(rr, model.WithVars(map[string]any{"path": "p"}))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(req.Vars).To(HaveKeyWithValue("fromVars", "vars"))
+			})
+		})
 	})
 
 	Describe("Auth", func() {
